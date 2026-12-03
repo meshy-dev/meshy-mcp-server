@@ -757,6 +757,14 @@ test("the C2 guide is in both tool descriptions and the server instructions, wit
   assert.ok(MESHY_INSTRUCTIONS.includes(MODEL_CHOICE_GUIDE));
 });
 
+test("the instructions open with one line saying what the server does, all Codex shows of it", async () => {
+  const { MESHY_INSTRUCTIONS } = await import("../dist/instructions.js");
+  const first = MESHY_INSTRUCTIONS.trim().split("\n")[0];
+  assert.doesNotMatch(first, /^#/);
+  assert.match(first, /^Meshy AI: generate 3D models from text or images/);
+  assert.ok(first.length <= 200, `${first.length} characters`);
+});
+
 test("agents ask the use case and steer game assets to smart topology, text route included", async () => {
   const { MODELS_DOC_URL } = await import("../dist/model-guide.js");
   const { MESHY_INSTRUCTIONS } = await import("../dist/instructions.js");
