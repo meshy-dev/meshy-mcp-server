@@ -21,6 +21,10 @@ Tools: 28 → 29.
 
 ### Changed
 
+- The server instructions open with one line saying what the server does: generate 3D models from
+  text or images, then texture, remesh, rig, animate, convert or prepare them for 3D printing.
+  Codex shows only that first line beside the server's name until the agent loads the tools, and
+  it used to read "# Meshy AI — Workflow Guide", which did not say what the server is for.
 - New project folders under `meshy_output/` end with the last eight characters of the task id
   instead of the first eight. Task ids are time-ordered, so two tasks created in the same second
   with no prompt shared a folder and the second overwrote the first. Existing folders are still

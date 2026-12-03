@@ -2,12 +2,17 @@
  * Server-level instructions sent to clients on connection.
  * Provides top-level workflow routing so the agent picks the right tool chain.
  * Specific parameter details and constraints live in each tool's description.
+ *
+ * The first line is all some clients show of the server before its tools are loaded (Codex lists it
+ * beside the server's name), so it says what the server does, not what follows.
  */
 
 import { MODEL_CHOICE_GUIDE } from "./model-guide.js";
 
 export const MESHY_INSTRUCTIONS = `
-# Meshy AI — Workflow Guide
+Meshy AI: generate 3D models from text or images, then texture, remesh, rig, animate, convert (GLB, FBX, OBJ, USDZ, STL, 3MF) or prepare them for 3D printing; also generates images.
+
+# Workflow Guide
 
 Every create tool returns {task_id, status}, except meshy_creative_lab, which waits and returns the finished model. Wait for it with meshy_get_task_status (task_type is inferred when omitted), then meshy_download_model.
 Earlier results: meshy_list_models lists finished 3D models (image-to-3d by default; task_types widens it); meshy_list_tasks lists tasks of any status (default: text-to-3d, image-to-3d, multi-image-to-3d, text-to-image, image-to-image; task_types widens it, so an empty default list does not mean there are no printing, rigging, relief or Creative Lab tasks).
