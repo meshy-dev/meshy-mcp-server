@@ -1,6 +1,6 @@
 # Meshy MCP Server
 
-> **This package stops working on March 15, 2027.** Use Meshy's hosted MCP server instead: add `https://mcp.meshy.ai/mcp` to your MCP client. [How to switch](https://docs.meshy.ai/en/api/remote-mcp)
+> **This package stops working on March 15, 2027.** Use Meshy's hosted MCP server instead: add `https://mcp.meshy.ai/mcp` to your MCP client. [How to switch](https://docs.meshy.ai/en/api/remote-mcp#move-from-local)
 
 [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for the [Meshy AI](https://www.meshy.ai) 3D generation platform. Enables AI agents to create, manage, and download 3D models, textures, images, rigged characters, and animations through natural conversation.
 

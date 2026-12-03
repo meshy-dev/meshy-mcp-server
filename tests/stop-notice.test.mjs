@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 // local fake API that answers the balance and refuses everything else.
 
 const SERVER = fileURLToPath(new URL("../dist/index.js", import.meta.url));
-const NOTICE = /^Note: this local Meshy server stops working on 2027-03-15\. Switch to the hosted server, https:\/\/mcp\.meshy\.ai\/mcp: https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp/;
+const NOTICE = /^Note: this local Meshy server stops working on 2027-03-15\. Switch to the hosted server, https:\/\/mcp\.meshy\.ai\/mcp: https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/;
 
 async function startFakeApi() {
   const api = createServer((req, res) => {
@@ -132,7 +132,7 @@ test("the instructions give the stop date right after their one-line summary, an
     assert.match(summary, /^Meshy AI: generate 3D models/);
     assert.match(stop, /^This local server \(`@meshy-ai\/meshy-mcp-server`\) stops working on March 15, 2027/);
     assert.match(stop, /`https:\/\/mcp\.meshy\.ai\/mcp`/);
-    assert.match(stop, /https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp$/);
+    assert.match(stop, /https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/);
     assert.ok(instructions.indexOf(stop) < instructions.indexOf("# Workflow Guide"));
     assert.ok(server.stderr().split("\n").some((line) => NOTICE.test(line)), server.stderr());
   } finally {

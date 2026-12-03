@@ -11,7 +11,7 @@ Tools: 28 → 29.
 - This package stops working on 2027-03-15, when the Meshy API version it calls is retired. Use
   Meshy's hosted MCP server, `https://mcp.meshy.ai/mcp` (`https://mcp.meshy.cn/mcp` in China),
   which signs in with your Meshy account or takes the same API key and needs no install:
-  [how to switch](https://docs.meshy.ai/en/api/remote-mcp). 3D printing, UV unwrapping and saving
+  [how to switch](https://docs.meshy.ai/en/api/remote-mcp#move-from-local). 3D printing, UV unwrapping and saving
   files on your computer move to the Meshy CLI. Until then this package gets bug fixes only.
 - The server says so in four places: the server instructions, right after their first line; a
   line on stderr at startup; the end of the first tool result in each session; and the end of

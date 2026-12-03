@@ -5,8 +5,8 @@
 
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 
-// TODO: link the guide's "moving from the local server" section once the page has its heading.
-export const MIGRATION_GUIDE_URL = "https://docs.meshy.ai/en/api/remote-mcp";
+/** The guide's "Move from the local server" section. */
+export const MIGRATION_GUIDE_URL = "https://docs.meshy.ai/en/api/remote-mcp#move-from-local";
 
 /** One line, at the end of tool results and in the startup log. */
 export const STOP_NOTICE =
