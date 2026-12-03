@@ -1,5 +1,7 @@
 # Meshy MCP Server
 
+> **This package stops working on March 15, 2027.** Use Meshy's hosted MCP server instead: add `https://mcp.meshy.ai/mcp` to your MCP client. [How to switch](https://docs.meshy.ai/en/api/remote-mcp)
+
 [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for the [Meshy AI](https://www.meshy.ai) 3D generation platform. Enables AI agents to create, manage, and download 3D models, textures, images, rigged characters, and animations through natural conversation.
 
 ## Hosted or local
@@ -11,7 +13,7 @@ Meshy's MCP server comes in two forms:
 | Runs | On Meshy's servers, at `https://mcp.meshy.ai/mcp` | On your computer, started by your MCP client |
 | Signs in with | Your Meshy account (OAuth), or an API key | An API key in `MESHY_API_KEY` |
 | Install | Nothing | Node.js 18 or later |
-| Tools | [Hosted tools](#hosted-tools) | [29 tools](#features), including rigging, 3D printing and saving files on your computer |
+| Tools | [Hosted tools](#hosted-tools) | [29 tools](#features), including 3D printing, UV unwrapping and saving files on your computer |
 
 ## Hosted server
 
@@ -47,14 +49,16 @@ Authorization: Bearer msy_YOUR_API_KEY
 
 | Category | Tools |
 |---|---|
-| **3D Generation** | `text_to_3d_preview`, `text_to_3d_refine`, `image_to_3d`, `texture_model` |
+| **3D Generation** | `text_to_3d_preview`, `text_to_3d_refine`, `image_to_3d`, `multi_image_to_3d`, `texture_model`, `remesh_model` |
+| **Relief** | `image_to_relief` |
+| **Rigging & Animation** | `check_rigging`, `rig_model`, `list_animations`, `animate_model`, `text_to_motion` |
 | **Image Generation** | `text_to_image`, `image_to_image` |
 | **Files** | `create_upload` |
 | **Tasks & Account** | `get_task`, `list_tasks`, `download_model`, `get_balance` |
-| **In-chat view** | `show_model`, `open_meshy_studio` |
+| **In-chat view** (clients that show Meshy's card) | `show_model`, `open_meshy_studio` |
 
 - **Retries never charge twice.** Every create tool takes a `request_id`: a new random UUID for each generation the user asks for, and the same one only to retry that call. For 30 days, a retry answers from the first call instead of creating a second task.
-- **Pictures in.** `image_to_3d` and `image_to_image` take a picture as a public `image_url`, as an `image_upload_id` from `create_upload`, or as `image_file` where the client attaches files itself. `texture_model` takes its reference picture as `texture_image_url` or `texture_image_upload_id`, and a model file from the user's computer as `model_upload_id`.
+- **Pictures in.** `image_to_3d`, `image_to_image` and `image_to_relief` take a picture as a public `image_url`, as an `image_upload_id` from `create_upload`, or as `image_file` where the client attaches files itself. `multi_image_to_3d` takes 2 to 4 pictures as `image_urls` or `image_upload_ids`, front first. `texture_model` takes its reference picture as `texture_image_url` or `texture_image_upload_id` (with `meshy-n1`, also 1 to 4 views as `texture_image_urls`), and a model file from the user's computer as `model_upload_id`.
 - **Files from the user's computer.** `create_upload` returns an upload URL. The client sends the file there in one HTTP PUT within 15 minutes, then passes the `upload_id` to a create tool within 24 hours. Images: PNG, JPEG or WebP, up to 20 MB. Models: GLB, glTF (buffers embedded), OBJ, FBX or STL, up to 100 MiB. Uploading spends no credits. Each account can upload up to 100 files and 2 GB a day (UTC).
 - **In-chat view.** `show_model` and `open_meshy_studio` show a Meshy card in clients that can display MCP app UI. Two more tools, `app_image_to_3d` and `app_image_to_image`, are the card's own and are marked app-only (`_meta.ui.visibility: ["app"]`). A client that ignores that marking lists them too.
 - Which tools and parameters a client sees can differ by client and region.
