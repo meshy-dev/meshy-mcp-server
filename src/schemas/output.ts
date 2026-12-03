@@ -6,13 +6,20 @@
 import { z } from "zod";
 
 /**
+ * Every output schema takes `notice`: a result that carries the stop-date notice puts it in
+ * structuredContent too (see stop-notice.ts), and clients reject properties a schema lacks.
+ */
+const notice = z.string().optional().describe("A notice for the user from Meshy, such as when this server stops working");
+
+/**
  * Output schema for task creation tools (text-to-3d, image-to-3d, remesh, etc.)
  */
 export const TaskCreatedOutputSchema = z.object({
   task_id: z.string(),
   status: z.string(),
   message: z.string(),
-  estimated_time: z.string()
+  estimated_time: z.string(),
+  notice
 });
 
 /**
@@ -22,7 +29,8 @@ export const BalanceOutputSchema = z.object({
   balance: z.number().describe("Credits available now (usually monthly_credits + permanent_credits; lower when a member or workspace credit limit applies)"),
   monthly_credits: z.number().optional().describe("Credits that expire at the next monthly refresh"),
   permanent_credits: z.number().optional().describe("Credits that never expire (credit packs, rewards)"),
-  monthly_resets_at: z.string().optional().describe("Next monthly refresh (ISO 8601); omitted when none is scheduled")
+  monthly_resets_at: z.string().optional().describe("Next monthly refresh (ISO 8601); omitted when none is scheduled"),
+  notice
 });
 
 /**
@@ -57,5 +65,6 @@ export const TaskStatusOutputSchema = z.object({
   error_type: z.string().optional().describe("Failure category if the task failed: invalid_input (fix the input), timeout / service_unavailable / server_error (refunded; create it again)"),
   error_code: z.string().optional().describe("e.g. image_too_complex"),
   error_message: z.string().optional(),
-  error_doc_url: z.string().optional().describe("Resolution guide for error_code")
+  error_doc_url: z.string().optional().describe("Resolution guide for error_code"),
+  notice
 });

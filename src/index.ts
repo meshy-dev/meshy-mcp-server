@@ -33,6 +33,7 @@ import { registerCreativeLabTools } from "./tools/creative-lab.js";
 import { registerReliefTools } from "./tools/relief.js";
 import { registerBalanceTool } from "./tools/balance.js";
 import { MESHY_INSTRUCTIONS } from "./instructions.js";
+import { STOP_NOTICE, withStopNotice } from "./stop-notice.js";
 import { VERSION } from "./version.js";
 
 // Create MCP server instance
@@ -132,7 +133,7 @@ async function runStdio() {
   await initializeServer(() => server.server.getClientVersion());
 
   const transport = new StdioServerTransport();
-  await server.connect(stripSchemaDialect(transport));
+  await server.connect(withStopNotice(stripSchemaDialect(transport)));
 
   console.error("✓ Meshy MCP Server running via stdio");
   console.error("Ready to accept requests from MCP client");
@@ -170,7 +171,7 @@ async function runHTTP() {
 
     res.on("close", () => transport.close());
 
-    await server.connect(stripSchemaDialect(transport));
+    await server.connect(withStopNotice(stripSchemaDialect(transport)));
     await transport.handleRequest(req, res, req.body);
   });
 
@@ -187,6 +188,7 @@ async function runHTTP() {
  */
 async function main() {
   const transport = process.env.TRANSPORT || "stdio";
+  console.error(STOP_NOTICE);
 
   try {
     if (transport === "http") {
