@@ -32,3 +32,6 @@ jobs:
       - name: Validate the MCP Registry schema
         if: matrix.node-version == 22
         run: node .github/scripts/validate-registry-schema.mjs
+      - name: Check Registry authentication failure handling
+        if: matrix.node-version == 22
+        run: bash tests/registry-auth-failure.sh

@@ -17,7 +17,9 @@ export function checkRelease(pkg, lock, changelog, manifest, tag) {
   const { name, version, mcpName } = pkg;
   assert.ok(name === packageName && versionPattern.test(version), 'Invalid npm release identity');
   assert.ok(tag === undefined || tag === `v${version}`, 'Release tag must match package.json');
-  assert.ok(lock.name === name && lock.version === version && lock.packages?.['']?.version === version,
+  const lockedPackage = lock.packages?.[''];
+  assert.ok(lock.name === name && lock.version === version &&
+    lockedPackage?.name === name && lockedPackage.version === version,
     'package-lock.json must match package.json');
   // Earlier npm releases can still be retried from their original tags.
   if (/^0\.[0-6]\./.test(version) && manifest === undefined && mcpName === undefined) return;

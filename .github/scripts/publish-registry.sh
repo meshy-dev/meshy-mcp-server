@@ -25,15 +25,23 @@ publisher="$publisher_home/mcp-publisher"
 : "${ACTIONS_ID_TOKEN_REQUEST_URL:?}" "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:?}"
 
 # Pass sensitive requests through stdin so they never appear in command arguments.
-credentials=$(
+oidc_response=$(
   printf 'Authorization: Bearer %s\n' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" |
     curl --fail --silent --max-time 20 --get --header @- \
-      --data-urlencode 'audience=sts.amazonaws.com' "$ACTIONS_ID_TOKEN_REQUEST_URL" |
-    jq -e -c '{RoleArn: env.MCP_REGISTRY_AWS_ROLE_ARN, RoleSessionName: "mcp-registry",
-      WebIdentityToken: (.value | strings | select(length > 0)), DurationSeconds: 900}' |
+      --data-urlencode 'audience=sts.amazonaws.com' "$ACTIONS_ID_TOKEN_REQUEST_URL" 2>/dev/null
+) || fail 'Could not obtain a GitHub OIDC token'
+sts_request=$(printf '%s' "$oidc_response" |
+  jq -e -c '{RoleArn: env.MCP_REGISTRY_AWS_ROLE_ARN, RoleSessionName: "mcp-registry",
+    WebIdentityToken: (.value | strings | select(length > 0)), DurationSeconds: 900}' 2>/dev/null) ||
+  fail 'GitHub returned an invalid OIDC token response'
+unset oidc_response ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+
+credentials=$(
+  printf '%s' "$sts_request" |
     aws sts assume-role-with-web-identity --no-sign-request --no-cli-pager \
-      --cli-input-json file:///dev/stdin --query Credentials --output json
-) 2>/dev/null || fail 'Could not obtain AWS credentials through GitHub OIDC'
+      --cli-input-json file:///dev/stdin --query Credentials --output json 2>/dev/null
+) || fail 'Could not obtain AWS credentials through GitHub OIDC'
+unset sts_request
 
 session=$(printf '%s' "$credentials" |
   jq -e -r '[.AccessKeyId, .SecretAccessKey, .SessionToken] |
@@ -52,7 +60,6 @@ if ! {
   fail 'Could not read a 64-character hexadecimal SecretString from AWS Secrets Manager'
 fi
 unset access_key secret_access_key session_token MCP_REGISTRY_AWS_ROLE_ARN MCP_REGISTRY_AWS_SECRET_ID AWS_DEFAULT_REGION
-unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
 
 # The publisher saves its token under HOME. Keep it beside the seed and discard both on exit.
 export HOME="$publisher_home"
