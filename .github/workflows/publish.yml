@@ -1,4 +1,4 @@
-name: Publish to npm
+name: Publish release
 
 # No npm token is stored anywhere: the package publishes through npm trusted
 # publishing (GitHub OIDC), with provenance. On npmjs.com it trusts
@@ -21,45 +21,109 @@ on:
 
 jobs:
   publish:
+    if: github.event_name == 'release' ||
+      (github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')))
     runs-on: ubuntu-latest
     environment: release
+    concurrency: npm-publish
+
+    permissions:
+      contents: read
+      id-token: write
+
+    outputs:
+      sha: ${{ steps.release.outputs.sha }}
+      version: ${{ steps.release.outputs.version }}
+      registry: ${{ steps.release.outputs.registry }}
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          path: release
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: release/package-lock.json
+
+      - name: Check release metadata
+        id: release
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: |
+          node .github/scripts/check-release.mjs manifest release
+          git -C release rev-parse --verify HEAD | sed 's/^/sha=/' >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing npm version
+        id: npm
+        run: node .github/scripts/check-release.mjs npm-probe release
+
+      - run: npm ci
+        working-directory: release
+      - name: Validate the MCP Registry schema
+        if: steps.release.outputs.registry == 'true'
+        working-directory: release
+        run: node .github/scripts/validate-registry-schema.mjs
+      - run: npm run lint
+        working-directory: release
+      - run: npm run build
+        working-directory: release
+
+      # Trusted publishing needs npm 11.5.1 or newer; Node 22 ships npm 10.
+      # Upgraded only here, so the checks above run on the stock npm.
+      - if: steps.npm.outputs.exists == 'false'
+        run: npm install -g npm@^11.5.1
+
+      - if: steps.npm.outputs.exists == 'false'
+        working-directory: release
+        run: npm publish --access public
+
+  registry:
+    needs: publish
+    if: needs.publish.outputs.registry == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: mcp-registry
+    concurrency: mcp-registry-${{ needs.publish.outputs.version }}
 
     permissions:
       contents: read
       id-token: write
 
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ inputs.tag || github.ref }}
+          ref: ${{ needs.publish.outputs.sha }}
+          persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 22
-          registry-url: https://registry.npmjs.org
-          cache: npm
+          package-manager-cache: false
 
-      # Guard against tagging one version and shipping another.
-      - name: Check package.json version matches the release tag
-        if: github.event_name == 'release'
+      - name: Confirm the exact npm version is public
+        run: node .github/scripts/check-release.mjs npm-wait
+
+      - name: Check for an existing MCP Registry version
+        id: registry
+        run: node .github/scripts/check-release.mjs registry-probe
+
+      - name: Publish to the MCP Registry
+        if: steps.registry.outputs.exists == 'false'
         env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          PKG_VERSION=$(node -p "require('./package.json').version")
-          if [ "v$PKG_VERSION" != "$TAG" ]; then
-            echo "::error::package.json is $PKG_VERSION but the release tag is $TAG. Bump package.json (and CHANGELOG.md) before publishing."
-            exit 1
-          fi
-          echo "version $PKG_VERSION matches tag $TAG"
+          MCP_REGISTRY_AWS_ROLE_ARN: ${{ secrets.MCP_REGISTRY_AWS_ROLE_ARN }}
+          MCP_REGISTRY_AWS_SECRET_ID: ${{ secrets.MCP_REGISTRY_AWS_SECRET_ID }}
+          AWS_DEFAULT_REGION: ${{ vars.MCP_REGISTRY_AWS_REGION }}
+        run: bash .github/scripts/publish-registry.sh
 
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run build
-
-      # Trusted publishing needs npm 11.5.1 or newer; Node 22 ships npm 10.
-      # Upgraded only here, so the checks above run on the stock npm.
-      - run: npm install -g npm@^11.5.1
-
-      # npm accepts the tarball before it is installable, so a green run is not
-      # yet "live": confirm against https://registry.npmjs.org/@meshy-ai/meshy-mcp-server.
-      - run: npm publish --access public
+      - name: Verify the exact MCP Registry version
+        run: node .github/scripts/check-release.mjs registry-wait

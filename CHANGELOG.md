@@ -1,11 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.7.0]
 
 Tools: 28 → 29.
 
 ### Added
 
+- The official MCP Registry lists the hosted Meshy server and the versioned local npm package
+  together under `ai.meshy/meshy-mcp`.
 - `meshy_relief` turns one photo into a bas-relief model and a 16-bit grayscale depth map, for 3D
   printing, laser engraving and CNC carving (20 credits, paid plan). It takes every documented
   parameter (`variant`, `should_generate_model` for the depth map alone, size, carving, base,
