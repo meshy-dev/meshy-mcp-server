@@ -30,18 +30,22 @@ export const CLI_COMMANDS: Readonly<Record<string, string>> = {
   meshy_uv_unwrap: "`meshy uv-unwrap create`",
   meshy_convert: "`meshy convert create`",
   meshy_creative_lab:
-    "`meshy creative-lab <product> prototype create --image-url <photo>`, then " +
-    "`meshy creative-lab <product> build create --input-task-id <prototype-id>` " +
-    "(`meshy creative-lab fidget-collapsible create` is one stage)",
+    "`meshy creative-lab figure prototype create --image-url <photo> --wait`, then, once the " +
+    "prototype has SUCCEEDED, `meshy creative-lab figure build create --input-task-id " +
+    "<prototype-id> --wait -o <dir>`. The other products work the same way: " +
+    "`meshy creative-lab --help` lists them, and `create --help` names the flags each one needs. " +
+    "`meshy creative-lab fidget-collapsible create --image-url <photo>` is a single stage",
   meshy_list_usage: "`meshy usage tasks list`",
   meshy_cancel_task:
-    "`meshy tasks delete <task-id>`, which deletes the task for good: check it with " +
-    "`meshy tasks get <task-id>` first, and ask the user before deleting a finished one. " +
-    "A Creative Lab task: `meshy creative-lab <product> [prototype|build] delete`",
+    "`meshy tasks delete <task-id>`, only if the user agrees to delete the task for good: it " +
+    "deletes a finished task and its files too, can't be undone, and refunds only a PENDING " +
+    "task. A Creative Lab task: `meshy creative-lab <product> {prototype|build} delete " +
+    "<task-id>` (`meshy creative-lab fidget-collapsible delete <task-id>`), which cancels it",
   meshy_download_model:
     "`meshy download <task-id> -o <path>`; a Creative Lab task: " +
-    "`meshy creative-lab <product> [prototype|build] download`; to print an OBJ, then " +
-    "`meshy mesh prepare-print <file> --height-mm <mm>`",
+    "`meshy creative-lab <product> {prototype|build} download <task-id> -o <path>` " +
+    "(`meshy creative-lab fidget-collapsible download <task-id> -o <path>`); to print an OBJ, " +
+    "then `meshy mesh prepare-print <file> --height-mm <mm>`",
 };
 
 /** STOP_NOTICE, and for a tool in CLI_COMMANDS, the commands that cover it. */

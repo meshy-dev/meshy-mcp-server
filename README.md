@@ -31,10 +31,10 @@ The hosted server has no counterpart for these tools. In the [Meshy CLI](https:/
 | `meshy_auto_split` | `meshy print split create` |
 | `meshy_uv_unwrap` | `meshy uv-unwrap create` |
 | `meshy_convert` | `meshy convert create` |
-| `meshy_creative_lab` | `meshy creative-lab <product> prototype create --image-url <photo>`, then `meshy creative-lab <product> build create --input-task-id <prototype-id>` (`fidget-collapsible` has one stage: `meshy creative-lab fidget-collapsible create`) |
+| `meshy_creative_lab` | Two stages, for example `meshy creative-lab figure prototype create --image-url <photo> --wait`, then, once the prototype has `SUCCEEDED`, `meshy creative-lab figure build create --input-task-id <prototype-id> --wait -o <dir>`. `meshy creative-lab --help` lists the products, and `create --help` names the flags each one needs. `fidget-collapsible` is a single stage: `meshy creative-lab fidget-collapsible create --image-url <photo>` |
 | `meshy_list_usage` | `meshy usage tasks list` |
-| `meshy_cancel_task` | `meshy tasks delete <task-id>`. It deletes the task for good: a `PENDING` task is refunded, an `IN_PROGRESS` one can't be deleted, and a finished one loses its files. A Creative Lab task: `meshy creative-lab <product> [prototype\|build] delete` |
-| `meshy_download_model`, to save the files on your computer | `meshy download <task-id> -o <path>`; a Creative Lab task: `meshy creative-lab <product> [prototype\|build] download`. For `print_ready`, then `meshy mesh prepare-print <file.obj> --height-mm <mm>` |
+| `meshy_cancel_task` | `meshy tasks delete <task-id>`, only if you mean to delete the task for good: it can't be undone, a finished task loses its files, a `PENDING` task is refunded, and an `IN_PROGRESS` one can't be deleted. A Creative Lab task: `meshy creative-lab <product> {prototype\|build} delete <task-id>` (`meshy creative-lab fidget-collapsible delete <task-id>`), which cancels it |
+| `meshy_download_model`, to save the files on your computer | `meshy download <task-id> -o <path>`; a Creative Lab task: `meshy creative-lab <product> {prototype\|build} download <task-id> -o <path>` (`meshy creative-lab fidget-collapsible download <task-id> -o <path>`). For `print_ready`, then `meshy mesh prepare-print <file.obj> --height-mm <mm>` |
 
 ## Hosted server
 

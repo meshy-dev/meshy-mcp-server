@@ -12,17 +12,27 @@ import { fileURLToPath } from "node:url";
 const SERVER = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const NOTICE = /^Note: this local Meshy server stops working on 2027-03-15\. Switch to the hosted server, https:\/\/mcp\.meshy\.ai\/mcp: https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/;
 
-async function startFakeApi({ balanceDelayMs = 0 } = {}) {
+// Answers /balance with 200 and everything else with 404. With holdBalance, /balance answers wait
+// until releaseBalance() is called.
+async function startFakeApi({ holdBalance = false } = {}) {
+  let held = holdBalance ? [] : null;
   const api = createServer((req, res) => {
     const ok = req.url === "/openapi/v1/balance";
-    setTimeout(() => {
+    const answer = () => {
       res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
       res.end(JSON.stringify(ok ? { balance: 123 } : { message: "Not found" }));
-    }, ok ? balanceDelayMs : 0);
+    };
+    if (ok && held) held.push(answer);
+    else answer();
   });
   api.listen(0, "127.0.0.1");
   await once(api, "listening");
-  return { url: `http://127.0.0.1:${api.address().port}`, close: () => api.close() };
+  const releaseBalance = () => {
+    const waiting = held ?? [];
+    held = null;
+    for (const answer of waiting) answer();
+  };
+  return { url: `http://127.0.0.1:${api.address().port}`, close: () => api.close(), releaseBalance };
 }
 
 function startServer(env) {
@@ -219,15 +229,16 @@ test("a session whose first result is an error has had its notice: the next succ
 });
 
 test("calls answered out of order: the CLI line goes with the call it answers", async () => {
-  const api = await startFakeApi({ balanceDelayMs: 300 });
+  const api = await startFakeApi({ holdBalance: true });
   const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
   try {
     await server.initialize();
-    // The balance is asked first and answered last; the usage error is the session's first result.
-    const [balance, usage] = await Promise.all([
-      server.callTool("meshy_check_balance", {}),
-      server.callTool("meshy_list_usage", {}),
-    ]);
+    // The balance is asked first and answered last: the fake API holds it until the usage error,
+    // the session's first result, is back.
+    const pendingBalance = server.callTool("meshy_check_balance", {});
+    const usage = await server.callTool("meshy_list_usage", {});
+    api.releaseBalance();
+    const balance = await pendingBalance;
     assert.equal(usage.isError, true, JSON.stringify(usage));
     assert.match(texts(usage).at(-1), /covers meshy_list_usage: `meshy usage tasks list`\.$/);
     assert.notEqual(balance.isError, true, JSON.stringify(balance));
