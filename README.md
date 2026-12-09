@@ -1,6 +1,8 @@
 # Meshy MCP Server
 
 > **This package stops working on March 15, 2027.** Use Meshy's hosted MCP server instead: add `https://mcp.meshy.ai/mcp` to your MCP client. [How to switch](https://docs.meshy.ai/en/api/remote-mcp#move-from-local)
+>
+> What the hosted server doesn't do, such as 3D printing, UV unwrapping and saving files on your computer, moves to the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) (`npm install -g meshy-cli`): see [Local-only tools](#local-only-tools).
 
 [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server for the [Meshy AI](https://www.meshy.ai) 3D generation platform. Enables AI agents to create, manage, and download 3D models, textures, images, rigged characters, and animations through natural conversation.
 
@@ -14,6 +16,25 @@ Meshy's MCP server comes in two forms:
 | Signs in with | Your Meshy account (OAuth), or an API key | An API key in `MESHY_API_KEY` |
 | Install | Nothing | Node.js 18 or later |
 | Tools | [Hosted tools](#hosted-tools) | [29 tools](#features), including 3D printing, UV unwrapping and saving files on your computer |
+| After March 15, 2027 | Keeps working | Stops working: use the hosted server, and the Meshy CLI for the [local-only tools](#local-only-tools) |
+
+### Local-only tools
+
+The hosted server has no counterpart for these tools. In the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) 1.0 (`npm install -g meshy-cli`), these commands do the same:
+
+| Local server tool | Meshy CLI command |
+|---|---|
+| `meshy_send_to_slicer` | `meshy slicer detect`, `meshy slicer open` |
+| `meshy_analyze_printability` | `meshy print analyze create` |
+| `meshy_repair_printability` | `meshy print repair create` |
+| `meshy_process_multicolor` | `meshy print multi-color create` |
+| `meshy_auto_split` | `meshy print split create` |
+| `meshy_uv_unwrap` | `meshy uv-unwrap create` |
+| `meshy_convert` | `meshy convert create` |
+| `meshy_creative_lab` | `meshy creative-lab` |
+| `meshy_list_usage` | `meshy usage tasks list` |
+| `meshy_cancel_task` | `meshy tasks delete` |
+| `meshy_download_model`, to save the files on your computer | `meshy download` |
 
 ## Hosted server
 
@@ -49,24 +70,28 @@ Authorization: Bearer msy_YOUR_API_KEY
 
 | Category | Tools |
 |---|---|
-| **3D Generation** | `text_to_3d_preview`, `text_to_3d_refine`, `image_to_3d`, `multi_image_to_3d`, `texture_model`, `remesh_model` |
+| **3D Generation** | `text_to_3d_preview`, `text_to_3d_refine`, `image_to_3d`, `multi_image_to_3d`, `texture_model`, `remesh_model`, `resize_model` |
 | **Relief** | `image_to_relief` |
 | **Rigging & Animation** | `check_rigging`, `rig_model`, `list_animations`, `animate_model`, `text_to_motion` |
 | **Image Generation** | `text_to_image`, `image_to_image` |
 | **Files** | `create_upload` |
-| **Tasks & Account** | `get_task`, `list_tasks`, `download_model`, `get_balance` |
+| **Tasks & Account** | `get_task`, `list_tasks`, `download_model`, `get_balance`, `get_account` |
 | **In-chat view** (clients that show Meshy's card) | `show_model`, `open_meshy_studio` |
 
 - **Retries never charge twice.** Every create tool takes a `request_id`: a new random UUID for each generation the user asks for, and the same one only to retry that call. For 30 days, a retry answers from the first call instead of creating a second task.
 - **Pictures in.** `image_to_3d`, `image_to_image` and `image_to_relief` take a picture as a public `image_url`, as an `image_upload_id` from `create_upload`, or as `image_file` where the client attaches files itself. `multi_image_to_3d` takes 2 to 4 pictures as `image_urls` or `image_upload_ids`, front first. `texture_model` takes its reference picture as `texture_image_url` or `texture_image_upload_id` (with `meshy-n1`, also 1 to 4 views as `texture_image_urls`), and a model file from the user's computer as `model_upload_id`.
+- **Real-world size.** `text_to_3d_preview`, `text_to_3d_refine`, `image_to_3d` and `multi_image_to_3d` take `auto_size`, which scales the model to the object's estimated real height in meters, and `origin_at` (`bottom` or `center`). `resize_model` scales a finished model to a height or longest side you give, in meters, for 1 credit.
+- **Rigging.** `rig_model` takes `skeleton_template`, the skeleton your engine or tool expects (such as `mixamo`, `ue5_mannequin`, `unity_humanoid` or `blender_rigify_basic_human`), and `include_fingers` for finger bones.
+- **Waiting.** `get_task` takes `wait_seconds` (up to 45) and answers as soon as the task finishes.
 - **Files from the user's computer.** `create_upload` returns an upload URL. The client sends the file there in one HTTP PUT within 15 minutes, then passes the `upload_id` to a create tool within 24 hours. Images: PNG, JPEG or WebP, up to 20 MB. Models: GLB, glTF (buffers embedded), OBJ, FBX or STL, up to 100 MiB. Uploading spends no credits. Each account can upload up to 100 files and 2 GB a day (UTC).
 - **In-chat view.** `show_model` and `open_meshy_studio` show a Meshy card in clients that can display MCP app UI. Two more tools, `app_image_to_3d` and `app_image_to_image`, are the card's own and are marked app-only (`_meta.ui.visibility: ["app"]`). A client that ignores that marking lists them too.
 - Which tools and parameters a client sees can differ by client and region.
 
 ### Plans, credits and downloads
 
-- `get_balance` returns your credit balance and what each generation costs. Full price list: [pricing](https://docs.meshy.ai/en/api/pricing).
-- `get_task` lists a model's `formats` only when your plan can download it. `download_model` returns a link that expires within two days, and each download counts toward your monthly downloads where your plan has a limit.
+- `get_balance` returns your credit balance, what each generation costs, the price of every other tool (`other_prices`) and how many downloads your plan has left (`downloads`). Full price list: [pricing](https://docs.meshy.ai/en/api/pricing).
+- `get_account` returns your plan and the texture models and resolutions it allows.
+- `get_task` lists a model's `formats` only when your plan can download it. `download_model` returns a link, as GLB, FBX, OBJ, USDZ, STL, 3MF or Blender (.blend), that expires within two days, and each download counts toward your monthly downloads where your plan has a limit.
 - Below the Pro plan, the 3D view of a model is an encrypted preview that only Meshy's viewer can open. It is not a download.
 
 ### Troubleshooting

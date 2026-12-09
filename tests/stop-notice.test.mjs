@@ -133,6 +133,9 @@ test("the instructions give the stop date right after their one-line summary, an
     assert.match(stop, /^This local server \(`@meshy-ai\/meshy-mcp-server`\) stops working on March 15, 2027/);
     assert.match(stop, /`https:\/\/mcp\.meshy\.ai\/mcp`/);
     assert.match(stop, /https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/);
+    for (const command of ["`npm install -g meshy-cli`", "`meshy print`", "`meshy uv-unwrap`", "`meshy download`"]) {
+      assert.ok(stop.includes(command), command);
+    }
     assert.ok(instructions.indexOf(stop) < instructions.indexOf("# Workflow Guide"));
     assert.ok(server.stderr().split("\n").some((line) => NOTICE.test(line)), server.stderr());
   } finally {
@@ -152,6 +155,43 @@ test("every output schema declares notice, so a client that checks structuredCon
       assert.equal(tool.outputSchema.properties.notice?.type, "string", tool.name);
       assert.equal(tool.outputSchema.required?.includes("notice") ?? false, false, tool.name);
     }
+  } finally {
+    server.stop();
+    api.close();
+  }
+});
+
+test("a tool the hosted server lacks names its Meshy CLI command under the notice; a hosted one does not", async () => {
+  const api = await startFakeApi();
+  const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
+  try {
+    await server.initialize();
+    const usage = await server.callTool("meshy_list_usage", {});
+    assert.equal(usage.isError, true, JSON.stringify(usage));
+    const [notice, cli] = texts(usage).at(-1).split("\n");
+    assert.match(notice, NOTICE);
+    assert.equal(
+      cli,
+      "After the switch, `meshy usage tasks list` in the Meshy CLI (`npm install -g meshy-cli`) does what meshy_list_usage does.",
+    );
+
+    const status = await server.callTool("meshy_get_task_status", { task_id: "missing", task_type: "text-to-3d", wait: false });
+    assert.equal(status.isError, true, JSON.stringify(status));
+    assert.match(texts(status).at(-1), NOTICE, "no CLI line for a tool the hosted server has");
+  } finally {
+    server.stop();
+    api.close();
+  }
+});
+
+test("every tool CLI_COMMANDS names is one this server registers", async () => {
+  const { CLI_COMMANDS } = await import("../dist/stop-notice.js");
+  const api = await startFakeApi();
+  const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
+  try {
+    await server.initialize();
+    const names = new Set((await server.listTools()).map((tool) => tool.name));
+    for (const tool of Object.keys(CLI_COMMANDS)) assert.ok(names.has(tool), tool);
   } finally {
     server.stop();
     api.close();

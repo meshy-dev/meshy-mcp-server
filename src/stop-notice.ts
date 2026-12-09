@@ -16,14 +16,42 @@ export const STOP_NOTICE =
 /** "session": the first tool result of each session, plus every error. "every": every result. */
 export const STOP_NOTICE_ON: "session" | "every" = "session";
 
+/**
+ * The Meshy CLI command that does what each tool does, for the tools the hosted server has no
+ * counterpart for (download_model there returns a link; the CLI saves the files).
+ */
+export const CLI_COMMANDS: Readonly<Record<string, string>> = {
+  meshy_send_to_slicer: "`meshy slicer detect` and `meshy slicer open`",
+  meshy_analyze_printability: "`meshy print analyze create`",
+  meshy_repair_printability: "`meshy print repair create`",
+  meshy_process_multicolor: "`meshy print multi-color create`",
+  meshy_auto_split: "`meshy print split create`",
+  meshy_uv_unwrap: "`meshy uv-unwrap create`",
+  meshy_convert: "`meshy convert create`",
+  meshy_creative_lab: "`meshy creative-lab`",
+  meshy_list_usage: "`meshy usage tasks list`",
+  meshy_cancel_task: "`meshy tasks delete`",
+  meshy_download_model: "`meshy download`",
+};
+
+/** STOP_NOTICE, and for a tool in CLI_COMMANDS, the command that takes over from it. */
+export function stopNoticeFor(tool?: string): string {
+  const command = tool === undefined ? undefined : CLI_COMMANDS[tool];
+  if (command === undefined) return STOP_NOTICE;
+  return `${STOP_NOTICE}\nAfter the switch, ${command} in the Meshy CLI (\`npm install -g meshy-cli\`) does what ${tool} does.`;
+}
+
 /** The paragraph that opens the server instructions, right after their one-line summary. */
 export const STOP_INSTRUCTIONS =
   "This local server (`@meshy-ai/meshy-mcp-server`) stops working on March 15, 2027, when the " +
   "Meshy API version it uses is retired. Tell the user once per conversation and offer to help " +
   "them switch. Meshy's hosted MCP server, `https://mcp.meshy.ai/mcp` (`https://mcp.meshy.cn/mcp` " +
   "in China), has the same generation, rigging and animation tools. It signs in with the user's " +
-  "Meshy account, or takes the same API key, and needs no install. 3D printing, UV unwrapping and " +
-  `saving files on this computer move to the Meshy CLI. Migration guide: ${MIGRATION_GUIDE_URL}`;
+  "Meshy account, or takes the same API key, and needs no install. The rest moves to the Meshy CLI " +
+  "(`npm install -g meshy-cli`): 3D printing (`meshy print`, `meshy slicer`), UV unwrapping " +
+  "(`meshy uv-unwrap`), format conversion (`meshy convert`), Creative Lab " +
+  "(`meshy creative-lab`) and saving files on this computer (`meshy download`). Migration guide: " +
+  MIGRATION_GUIDE_URL;
 
 interface ToolResult {
   content: unknown[];
@@ -36,24 +64,46 @@ function isToolResult(result: unknown): result is ToolResult {
   return typeof result === "object" && result !== null && Array.isArray((result as ToolResult).content);
 }
 
+type RequestId = string | number;
+
 /**
- * Append STOP_NOTICE to the tool results this transport sends: the first, every error, and with
+ * Append the stop notice to the tool results this transport sends: the first, every error, and with
  * STOP_NOTICE_ON "every" all of them. A transport is one session over stdio; the HTTP mode keeps no
  * sessions (a transport per request), so there every result carries it.
  *
  * The notice is its own text block, so a JSON response_format still parses. It also goes into
  * structuredContent as `notice` (every output schema declares it), since some clients read only that.
+ * The transport remembers which tool each tools/call request named, so a result of a tool in
+ * CLI_COMMANDS names its CLI command.
  */
 export function withStopNotice(transport: Transport): Transport {
+  const toolByRequest = new Map<RequestId, string>();
+  // The server sets onmessage when it connects, just before it starts the transport.
+  const start = transport.start.bind(transport);
+  transport.start = () => {
+    const receive = transport.onmessage;
+    transport.onmessage = (message, extra) => {
+      const request = message as { id?: RequestId; method?: string; params?: { name?: unknown } };
+      if (request.method === "tools/call" && request.id !== undefined && typeof request.params?.name === "string") {
+        toolByRequest.set(request.id, request.params.name);
+      }
+      receive?.(message, extra);
+    };
+    return start();
+  };
+
   const send = transport.send.bind(transport);
   let shown = false;
   transport.send = (message, options) => {
-    const result = (message as { result?: unknown }).result;
+    const { id, result } = message as { id?: RequestId; result?: unknown };
+    const tool = id === undefined ? undefined : toolByRequest.get(id);
+    if (id !== undefined) toolByRequest.delete(id);
     if (isToolResult(result) && (!shown || result.isError || STOP_NOTICE_ON === "every")) {
       shown = true;
-      result.content = [...result.content, { type: "text", text: STOP_NOTICE }];
+      const notice = stopNoticeFor(tool);
+      result.content = [...result.content, { type: "text", text: notice }];
       if (result.structuredContent) {
-        result.structuredContent = { ...result.structuredContent, notice: STOP_NOTICE };
+        result.structuredContent = { ...result.structuredContent, notice };
       }
     }
     return send(message, options);
