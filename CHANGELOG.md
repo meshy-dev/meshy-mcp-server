@@ -15,15 +15,15 @@ Tools: 28 → 29.
   server doesn't do moves to the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) 1.0
   (`npm install -g meshy-cli`): 3D printing (`meshy print`, `meshy slicer`), UV unwrapping
   (`meshy uv-unwrap`), format conversion (`meshy convert`), Creative Lab
-  (`meshy creative-lab`), usage reports (`meshy usage tasks list`), cancelling a task
-  (`meshy tasks delete`) and saving files on your computer (`meshy download`). The README's
-  "Local-only tools" lists the command for each tool. Until then this package gets bug fixes only.
+  (`meshy creative-lab`), usage reports (`meshy usage tasks list`), deleting a task
+  (`meshy tasks delete`, which cannot be undone) and saving files on your computer
+  (`meshy download`). The README's "Local-only tools" lists the commands for each tool. Until then this package gets bug fixes only.
 - The server says so in four places: the server instructions, right after their first line; a
   line on stderr at startup; the end of the first tool result in each session; and the end of
   every error result. Over HTTP, which keeps no sessions, every tool result carries it. A result
   with structured content also carries it as `notice`, which every output schema now declares.
   When the result is from a tool the hosted server has no counterpart for, a second line names
-  the Meshy CLI command that does what the tool does.
+  the Meshy CLI commands that cover it.
 
 ### Added
 

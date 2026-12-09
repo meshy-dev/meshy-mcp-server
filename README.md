@@ -20,21 +20,21 @@ Meshy's MCP server comes in two forms:
 
 ### Local-only tools
 
-The hosted server has no counterpart for these tools. In the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) 1.0 (`npm install -g meshy-cli`), these commands do the same:
+The hosted server has no counterpart for these tools. In the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) 1.0 (`npm install -g meshy-cli`), use these commands instead:
 
 | Local server tool | Meshy CLI command |
 |---|---|
-| `meshy_send_to_slicer` | `meshy slicer detect`, `meshy slicer open` |
+| `meshy_send_to_slicer` | `meshy slicer detect`, then `meshy slicer open --slicer <name> --file <path>` |
 | `meshy_analyze_printability` | `meshy print analyze create` |
 | `meshy_repair_printability` | `meshy print repair create` |
 | `meshy_process_multicolor` | `meshy print multi-color create` |
 | `meshy_auto_split` | `meshy print split create` |
 | `meshy_uv_unwrap` | `meshy uv-unwrap create` |
 | `meshy_convert` | `meshy convert create` |
-| `meshy_creative_lab` | `meshy creative-lab` |
+| `meshy_creative_lab` | `meshy creative-lab <product> prototype create --image-url <photo>`, then `meshy creative-lab <product> build create --input-task-id <prototype-id>` (`fidget-collapsible` has one stage: `meshy creative-lab fidget-collapsible create`) |
 | `meshy_list_usage` | `meshy usage tasks list` |
-| `meshy_cancel_task` | `meshy tasks delete` |
-| `meshy_download_model`, to save the files on your computer | `meshy download` |
+| `meshy_cancel_task` | `meshy tasks delete <task-id>`. It deletes the task for good: a `PENDING` task is refunded, an `IN_PROGRESS` one can't be deleted, and a finished one loses its files. A Creative Lab task: `meshy creative-lab <product> [prototype\|build] delete` |
+| `meshy_download_model`, to save the files on your computer | `meshy download <task-id> -o <path>`; a Creative Lab task: `meshy creative-lab <product> [prototype\|build] download`. For `print_ready`, then `meshy mesh prepare-print <file.obj> --height-mm <mm>` |
 
 ## Hosted server
 

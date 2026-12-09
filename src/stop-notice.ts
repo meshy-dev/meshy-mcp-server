@@ -17,28 +17,38 @@ export const STOP_NOTICE =
 export const STOP_NOTICE_ON: "session" | "every" = "session";
 
 /**
- * The Meshy CLI command that does what each tool does, for the tools the hosted server has no
- * counterpart for (download_model there returns a link; the CLI saves the files).
+ * The Meshy CLI commands that cover each tool the hosted server has no counterpart for
+ * (download_model there returns a link; the CLI saves the files). Where a command differs from the
+ * tool, such as a delete that cannot be undone, the text says how.
  */
 export const CLI_COMMANDS: Readonly<Record<string, string>> = {
-  meshy_send_to_slicer: "`meshy slicer detect` and `meshy slicer open`",
+  meshy_send_to_slicer: "`meshy slicer detect`, then `meshy slicer open --slicer <name> --file <path>`",
   meshy_analyze_printability: "`meshy print analyze create`",
   meshy_repair_printability: "`meshy print repair create`",
   meshy_process_multicolor: "`meshy print multi-color create`",
   meshy_auto_split: "`meshy print split create`",
   meshy_uv_unwrap: "`meshy uv-unwrap create`",
   meshy_convert: "`meshy convert create`",
-  meshy_creative_lab: "`meshy creative-lab`",
+  meshy_creative_lab:
+    "`meshy creative-lab <product> prototype create --image-url <photo>`, then " +
+    "`meshy creative-lab <product> build create --input-task-id <prototype-id>` " +
+    "(`meshy creative-lab fidget-collapsible create` is one stage)",
   meshy_list_usage: "`meshy usage tasks list`",
-  meshy_cancel_task: "`meshy tasks delete`",
-  meshy_download_model: "`meshy download`",
+  meshy_cancel_task:
+    "`meshy tasks delete <task-id>`, which deletes the task for good: check it with " +
+    "`meshy tasks get <task-id>` first, and ask the user before deleting a finished one. " +
+    "A Creative Lab task: `meshy creative-lab <product> [prototype|build] delete`",
+  meshy_download_model:
+    "`meshy download <task-id> -o <path>`; a Creative Lab task: " +
+    "`meshy creative-lab <product> [prototype|build] download`; to print an OBJ, then " +
+    "`meshy mesh prepare-print <file> --height-mm <mm>`",
 };
 
-/** STOP_NOTICE, and for a tool in CLI_COMMANDS, the command that takes over from it. */
+/** STOP_NOTICE, and for a tool in CLI_COMMANDS, the commands that cover it. */
 export function stopNoticeFor(tool?: string): string {
   const command = tool === undefined ? undefined : CLI_COMMANDS[tool];
   if (command === undefined) return STOP_NOTICE;
-  return `${STOP_NOTICE}\nAfter the switch, ${command} in the Meshy CLI (\`npm install -g meshy-cli\`) does what ${tool} does.`;
+  return `${STOP_NOTICE}\nAfter the switch, the Meshy CLI (\`npm install -g meshy-cli\`) covers ${tool}: ${command}.`;
 }
 
 /** The paragraph that opens the server instructions, right after their one-line summary. */

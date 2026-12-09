@@ -12,11 +12,13 @@ import { fileURLToPath } from "node:url";
 const SERVER = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 const NOTICE = /^Note: this local Meshy server stops working on 2027-03-15\. Switch to the hosted server, https:\/\/mcp\.meshy\.ai\/mcp: https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/;
 
-async function startFakeApi() {
+async function startFakeApi({ balanceDelayMs = 0 } = {}) {
   const api = createServer((req, res) => {
     const ok = req.url === "/openapi/v1/balance";
-    res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
-    res.end(JSON.stringify(ok ? { balance: 123 } : { message: "Not found" }));
+    setTimeout(() => {
+      res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(ok ? { balance: 123 } : { message: "Not found" }));
+    }, ok ? balanceDelayMs : 0);
   });
   api.listen(0, "127.0.0.1");
   await once(api, "listening");
@@ -172,7 +174,7 @@ test("a tool the hosted server lacks names its Meshy CLI command under the notic
     assert.match(notice, NOTICE);
     assert.equal(
       cli,
-      "After the switch, `meshy usage tasks list` in the Meshy CLI (`npm install -g meshy-cli`) does what meshy_list_usage does.",
+      "After the switch, the Meshy CLI (`npm install -g meshy-cli`) covers meshy_list_usage: `meshy usage tasks list`.",
     );
 
     const status = await server.callTool("meshy_get_task_status", { task_id: "missing", task_type: "text-to-3d", wait: false });
@@ -194,6 +196,95 @@ test("every tool CLI_COMMANDS names is one this server registers", async () => {
     for (const tool of Object.keys(CLI_COMMANDS)) assert.ok(names.has(tool), tool);
   } finally {
     server.stop();
+    api.close();
+  }
+});
+
+test("a session whose first result is an error has had its notice: the next success carries none", async () => {
+  const api = await startFakeApi();
+  const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
+  try {
+    await server.initialize();
+    const error = await server.callTool("meshy_get_task_status", { task_id: "missing", task_type: "text-to-3d", wait: false });
+    assert.equal(error.isError, true, JSON.stringify(error));
+    assert.match(texts(error).at(-1), NOTICE);
+    const balance = await server.callTool("meshy_check_balance", {});
+    assert.notEqual(balance.isError, true, JSON.stringify(balance));
+    assert.equal(texts(balance).length, 1);
+    assert.equal("notice" in balance.structuredContent, false);
+  } finally {
+    server.stop();
+    api.close();
+  }
+});
+
+test("calls answered out of order: the CLI line goes with the call it answers", async () => {
+  const api = await startFakeApi({ balanceDelayMs: 300 });
+  const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
+  try {
+    await server.initialize();
+    // The balance is asked first and answered last; the usage error is the session's first result.
+    const [balance, usage] = await Promise.all([
+      server.callTool("meshy_check_balance", {}),
+      server.callTool("meshy_list_usage", {}),
+    ]);
+    assert.equal(usage.isError, true, JSON.stringify(usage));
+    assert.match(texts(usage).at(-1), /covers meshy_list_usage: `meshy usage tasks list`\.$/);
+    assert.notEqual(balance.isError, true, JSON.stringify(balance));
+    assert.equal(texts(balance).length, 1, "the notice went with the usage error, which came first");
+  } finally {
+    server.stop();
+    api.close();
+  }
+});
+
+async function freePort() {
+  const probe = createServer();
+  probe.listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const { port } = probe.address();
+  probe.close();
+  await once(probe, "close");
+  return port;
+}
+
+test("over HTTP, which keeps no sessions, every tool result carries the notice", async () => {
+  const api = await startFakeApi();
+  const port = await freePort();
+  const child = spawn(process.execPath, [SERVER], {
+    env: { ...process.env, MESHY_CLIENT: "", TRANSPORT: "http", PORT: String(port), MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url },
+    stdio: ["ignore", "ignore", "pipe"],
+  });
+  let log = "";
+  child.stderr.setEncoding("utf8");
+  child.stderr.on("data", (chunk) => (log += chunk));
+  const url = `http://127.0.0.1:${port}`;
+  try {
+    for (let i = 0; ; i++) {
+      try {
+        if ((await fetch(`${url}/health`)).ok) break;
+      } catch {
+        if (i > 100 || child.exitCode !== null) throw new Error(`HTTP server did not start:\n${log}`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+    const post = async (id, method, params) => {
+      const res = await fetch(`${url}/mcp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+        body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+      });
+      return res.json();
+    };
+    await post(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "stop-notice-test", version: "0.0.0" } });
+    for (const id of [2, 3]) {
+      const { result } = await post(id, "tools/call", { name: "meshy_check_balance", arguments: {} });
+      assert.notEqual(result.isError, true, JSON.stringify(result));
+      assert.match(texts(result).at(-1), NOTICE, `call ${id}`);
+      assert.match(result.structuredContent.notice, NOTICE, `call ${id}`);
+    }
+  } finally {
+    child.kill();
     api.close();
   }
 });
