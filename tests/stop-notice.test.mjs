@@ -10,7 +10,21 @@ import { fileURLToPath } from "node:url";
 // local fake API that answers the balance and refuses everything else.
 
 const SERVER = fileURLToPath(new URL("../dist/index.js", import.meta.url));
+// With STOP_NOTICE_ON "every" (from 2027-02-15) a later success carries the notice too.
+const { STOP_NOTICE_ON } = await import("../dist/stop-notice.js");
 const NOTICE = /^Note: this local Meshy server stops working on 2027-03-15\. Switch to the hosted server, https:\/\/mcp\.meshy\.ai\/mcp: https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/;
+
+// A success after the session's first result: no notice, or with STOP_NOTICE_ON "every" the notice.
+function assertLaterSuccess(result, message) {
+  assert.notEqual(result.isError, true, JSON.stringify(result));
+  if (STOP_NOTICE_ON === "every") {
+    assert.match(texts(result).at(-1), NOTICE, message);
+    assert.match(result.structuredContent.notice, NOTICE, message);
+  } else {
+    assert.equal(texts(result).length, 1, message);
+    assert.equal("notice" in result.structuredContent, false, message);
+  }
+}
 
 // Answers /balance with 200 and everything else with 404. With holdBalance, /balance answers wait
 // until releaseBalance() is called.
@@ -88,7 +102,7 @@ function startServer(env) {
 
 const texts = (result) => result.content.filter((block) => block.type === "text").map((block) => block.text);
 
-test("the first tool result of a session ends with the notice, the second does not", async () => {
+test("the first tool result of a session ends with the notice; the second has it only with STOP_NOTICE_ON \"every\"", async () => {
   const api = await startFakeApi();
   const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
   try {
@@ -102,10 +116,8 @@ test("the first tool result of a session ends with the notice, the second does n
     assert.equal(first.structuredContent.balance, 123);
 
     const second = await server.callTool("meshy_check_balance", {});
-    assert.notEqual(second.isError, true, JSON.stringify(second));
-    assert.equal(texts(second).length, 1);
+    assertLaterSuccess(second);
     assert.doesNotMatch(texts(second)[0], /2027-03-15/);
-    assert.equal("notice" in second.structuredContent, false);
   } finally {
     server.stop();
     api.close();
@@ -210,7 +222,7 @@ test("every tool CLI_COMMANDS names is one this server registers", async () => {
   }
 });
 
-test("a session whose first result is an error has had its notice: the next success carries none", async () => {
+test("a session whose first result is an error has had its notice: a later success follows STOP_NOTICE_ON", async () => {
   const api = await startFakeApi();
   const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
   try {
@@ -219,9 +231,7 @@ test("a session whose first result is an error has had its notice: the next succ
     assert.equal(error.isError, true, JSON.stringify(error));
     assert.match(texts(error).at(-1), NOTICE);
     const balance = await server.callTool("meshy_check_balance", {});
-    assert.notEqual(balance.isError, true, JSON.stringify(balance));
-    assert.equal(texts(balance).length, 1);
-    assert.equal("notice" in balance.structuredContent, false);
+    assertLaterSuccess(balance);
   } finally {
     server.stop();
     api.close();
@@ -241,8 +251,8 @@ test("calls answered out of order: the CLI line goes with the call it answers", 
     const balance = await pendingBalance;
     assert.equal(usage.isError, true, JSON.stringify(usage));
     assert.match(texts(usage).at(-1), /covers meshy_list_usage: `meshy usage tasks list`\.$/);
-    assert.notEqual(balance.isError, true, JSON.stringify(balance));
-    assert.equal(texts(balance).length, 1, "the notice went with the usage error, which came first");
+    assertLaterSuccess(balance, "the notice went with the usage error, which came first");
+    assert.doesNotMatch(texts(balance).at(-1), /covers/, "the CLI line went with the usage error");
   } finally {
     server.stop();
     api.close();
@@ -279,20 +289,30 @@ test("over HTTP, which keeps no sessions, every tool result carries the notice",
         await new Promise((resolve) => setTimeout(resolve, 50));
       }
     }
-    const post = async (id, method, params) => {
+    const postBody = async (body) => {
       const res = await fetch(`${url}/mcp`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-        body: JSON.stringify({ jsonrpc: "2.0", id, method, params }),
+        body: JSON.stringify(body),
       });
       return res.json();
     };
+    const post = (id, method, params) => postBody({ jsonrpc: "2.0", id, method, params });
     await post(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "stop-notice-test", version: "0.0.0" } });
     for (const id of [2, 3]) {
       const { result } = await post(id, "tools/call", { name: "meshy_check_balance", arguments: {} });
       assert.notEqual(result.isError, true, JSON.stringify(result));
       assert.match(texts(result).at(-1), NOTICE, `call ${id}`);
       assert.match(result.structuredContent.notice, NOTICE, `call ${id}`);
+    }
+    // Two calls in one POST (a batch, which protocol 2025-03-26 allows) share a transport.
+    const call = (id) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "meshy_check_balance", arguments: {} } });
+    const batch = await postBody([call(4), call(5)]);
+    assert.equal(batch.length, 2, JSON.stringify(batch));
+    for (const { id, result } of batch) {
+      assert.notEqual(result.isError, true, JSON.stringify(result));
+      assert.match(texts(result).at(-1), NOTICE, `batched call ${id}`);
+      assert.match(result.structuredContent.notice, NOTICE, `batched call ${id}`);
     }
   } finally {
     child.kill();

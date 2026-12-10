@@ -171,7 +171,7 @@ async function runHTTP() {
 
     res.on("close", () => transport.close());
 
-    await server.connect(withStopNotice(stripSchemaDialect(transport)));
+    await server.connect(withStopNotice(stripSchemaDialect(transport), "every"));
     await transport.handleRequest(req, res, req.body);
   });
 

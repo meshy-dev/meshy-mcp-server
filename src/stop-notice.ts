@@ -82,15 +82,16 @@ type RequestId = string | number;
 
 /**
  * Append the stop notice to the tool results this transport sends: the first, every error, and with
- * STOP_NOTICE_ON "every" all of them. A transport is one session over stdio; the HTTP mode keeps no
- * sessions (a transport per request), so there every result carries it.
+ * `on` "every" all of them. A transport is one session over stdio. The HTTP mode keeps no sessions
+ * (a transport per request, which may carry a batch of calls) and passes "every", so there every
+ * result carries it.
  *
  * The notice is its own text block, so a JSON response_format still parses. It also goes into
  * structuredContent as `notice` (every output schema declares it), since some clients read only that.
  * The transport remembers which tool each tools/call request named, so a result of a tool in
  * CLI_COMMANDS names its CLI command.
  */
-export function withStopNotice(transport: Transport): Transport {
+export function withStopNotice(transport: Transport, on: "session" | "every" = STOP_NOTICE_ON): Transport {
   const toolByRequest = new Map<RequestId, string>();
   // The server sets onmessage when it connects, just before it starts the transport.
   const start = transport.start.bind(transport);
@@ -112,7 +113,7 @@ export function withStopNotice(transport: Transport): Transport {
     const { id, result } = message as { id?: RequestId; result?: unknown };
     const tool = id === undefined ? undefined : toolByRequest.get(id);
     if (id !== undefined) toolByRequest.delete(id);
-    if (isToolResult(result) && (!shown || result.isError || STOP_NOTICE_ON === "every")) {
+    if (isToolResult(result) && (!shown || result.isError || on === "every")) {
       shown = true;
       const notice = stopNoticeFor(tool);
       result.content = [...result.content, { type: "text", text: notice }];
