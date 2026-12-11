@@ -2,7 +2,28 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
 Tools: 28 → 29.
+
+### Deprecated
+
+- This package stops working on 2027-03-15, when the Meshy API version it calls is retired. Use
+  Meshy's hosted MCP server, `https://mcp.meshy.ai/mcp` (`https://mcp.meshy.cn/mcp` in China),
+  which signs in with your Meshy account or takes the same API key and needs no install:
+  [how to switch](https://docs.meshy.ai/en/api/remote-mcp#move-from-local). What the hosted
+  server doesn't do moves to the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) 1.0
+  (`npm install -g meshy-cli`): 3D printing (`meshy print`, `meshy slicer`), UV unwrapping
+  (`meshy uv-unwrap`), format conversion (`meshy convert`), resizing a model from a link
+  (`meshy resize create`), Creative Lab (`meshy creative-lab`), usage reports (`meshy usage tasks list`), deleting a task
+  (`meshy tasks delete`, which cannot be undone) and saving files on your computer
+  (`meshy download`). The README's "Local-only tools" lists the commands for each tool. Until then this package gets bug fixes only.
+- The server says so in four places: the server instructions, right after their first line; a
+  line on stderr at startup; the end of the first tool result in each session; and the end of
+  every error result. Over HTTP, which keeps no sessions, every tool result carries it. A result
+  with structured content also carries it as `notice`, which every output schema now declares.
+  When the result is from a tool the hosted server has no counterpart for, a second line names
+  the Meshy CLI commands that cover it.
 
 ### Added
 
