@@ -29,6 +29,10 @@ export const CLI_COMMANDS: Readonly<Record<string, string>> = {
   meshy_auto_split: "`meshy print split create`",
   meshy_uv_unwrap: "`meshy uv-unwrap create`",
   meshy_convert: "`meshy convert create`",
+  meshy_resize:
+    "`meshy resize create --model-url <url> --resize-height <m>` (or `--auto-size`), for a model " +
+    "link, a data URI or an estimated size; a model the user made with Meshy can use the hosted " +
+    "`resize_model` instead",
   meshy_creative_lab:
     "`meshy creative-lab figure prototype create --image-url <photo> --wait`, then, once the " +
     "prototype has SUCCEEDED, `meshy creative-lab figure build create --input-task-id " +
@@ -63,7 +67,8 @@ export const STOP_INSTRUCTIONS =
   "in China), has the same generation, rigging and animation tools. It signs in with the user's " +
   "Meshy account, or takes the same API key, and needs no install. The rest moves to the Meshy CLI " +
   "(`npm install -g meshy-cli`): 3D printing (`meshy print`, `meshy slicer`), UV unwrapping " +
-  "(`meshy uv-unwrap`), format conversion (`meshy convert`), Creative Lab " +
+  "(`meshy uv-unwrap`), format conversion (`meshy convert`), resizing a model from a link " +
+  "(`meshy resize`), Creative Lab " +
   "(`meshy creative-lab`) and saving files on this computer (`meshy download`). Migration guide: " +
   MIGRATION_GUIDE_URL;
 
@@ -86,21 +91,28 @@ type RequestId = string | number;
  * (a transport per request, which may carry a batch of calls) and passes "every", so there every
  * result carries it.
  *
- * The notice is its own text block, so a JSON response_format still parses. It also goes into
- * structuredContent as `notice` (every output schema declares it), since some clients read only that.
- * The transport remembers which tool each tools/call request named, so a result of a tool in
- * CLI_COMMANDS names its CLI command.
+ * The notice is a text block of its own, and goes into structuredContent as `notice` (every output
+ * schema declares it), since some clients read only that. A successful call that asked for
+ * response_format "json" gets no text block, so its text stays one JSON document even for a client
+ * that joins the blocks; it carries the notice in structuredContent only, and the session's next
+ * result still shows it as text. The transport remembers which tool each tools/call request named
+ * and its response_format, so a result of a tool in CLI_COMMANDS names its CLI command.
  */
 export function withStopNotice(transport: Transport, on: "session" | "every" = STOP_NOTICE_ON): Transport {
-  const toolByRequest = new Map<RequestId, string>();
+  const callByRequest = new Map<RequestId, { tool: string; json: boolean }>();
   // The server sets onmessage when it connects, just before it starts the transport.
   const start = transport.start.bind(transport);
   transport.start = () => {
     const receive = transport.onmessage;
     transport.onmessage = (message, extra) => {
-      const request = message as { id?: RequestId; method?: string; params?: { name?: unknown } };
+      const request = message as {
+        id?: RequestId;
+        method?: string;
+        params?: { name?: unknown; arguments?: { response_format?: unknown } };
+      };
       if (request.method === "tools/call" && request.id !== undefined && typeof request.params?.name === "string") {
-        toolByRequest.set(request.id, request.params.name);
+        const json = request.params.arguments?.response_format === "json";
+        callByRequest.set(request.id, { tool: request.params.name, json });
       }
       receive?.(message, extra);
     };
@@ -111,12 +123,14 @@ export function withStopNotice(transport: Transport, on: "session" | "every" = S
   let shown = false;
   transport.send = (message, options) => {
     const { id, result } = message as { id?: RequestId; result?: unknown };
-    const tool = id === undefined ? undefined : toolByRequest.get(id);
-    if (id !== undefined) toolByRequest.delete(id);
+    const call = id === undefined ? undefined : callByRequest.get(id);
+    if (id !== undefined) callByRequest.delete(id);
     if (isToolResult(result) && (!shown || result.isError || on === "every")) {
-      shown = true;
-      const notice = stopNoticeFor(tool);
-      result.content = [...result.content, { type: "text", text: notice }];
+      const notice = stopNoticeFor(call?.tool);
+      if (!call?.json || result.isError) {
+        shown = true;
+        result.content = [...result.content, { type: "text", text: notice }];
+      }
       if (result.structuredContent) {
         result.structuredContent = { ...result.structuredContent, notice };
       }

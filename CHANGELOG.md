@@ -14,8 +14,8 @@ Tools: 28 → 29.
   [how to switch](https://docs.meshy.ai/en/api/remote-mcp#move-from-local). What the hosted
   server doesn't do moves to the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) 1.0
   (`npm install -g meshy-cli`): 3D printing (`meshy print`, `meshy slicer`), UV unwrapping
-  (`meshy uv-unwrap`), format conversion (`meshy convert`), Creative Lab
-  (`meshy creative-lab`), usage reports (`meshy usage tasks list`), deleting a task
+  (`meshy uv-unwrap`), format conversion (`meshy convert`), resizing a model from a link
+  (`meshy resize create`), Creative Lab (`meshy creative-lab`), usage reports (`meshy usage tasks list`), deleting a task
   (`meshy tasks delete`, which cannot be undone) and saving files on your computer
   (`meshy download`). The README's "Local-only tools" lists the commands for each tool. Until then this package gets bug fixes only.
 - The server says so in four places: the server instructions, right after their first line; a

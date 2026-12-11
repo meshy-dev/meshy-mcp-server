@@ -107,17 +107,44 @@ test("the first tool result of a session ends with the notice; the second has it
   const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
   try {
     await server.initialize();
-    const first = await server.callTool("meshy_check_balance", { response_format: "json" });
+    const first = await server.callTool("meshy_check_balance", {});
     assert.notEqual(first.isError, true, JSON.stringify(first));
-    const [body, notice] = texts(first);
-    assert.match(notice, NOTICE);
-    assert.equal(JSON.parse(body).balance, 123, "a JSON result still parses: the notice is its own block");
+    assert.equal(texts(first).length, 2);
+    assert.doesNotMatch(texts(first)[0], /2027-03-15/, "the result itself comes first");
+    assert.match(texts(first)[1], NOTICE);
     assert.match(first.structuredContent.notice, NOTICE);
     assert.equal(first.structuredContent.balance, 123);
 
     const second = await server.callTool("meshy_check_balance", {});
     assertLaterSuccess(second);
     assert.doesNotMatch(texts(second)[0], /2027-03-15/);
+  } finally {
+    server.stop();
+    api.close();
+  }
+});
+
+test("a response_format json result stays one JSON document; the notice goes in structuredContent and the next text result", async () => {
+  const api = await startFakeApi();
+  const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
+  try {
+    await server.initialize();
+    const json = await server.callTool("meshy_check_balance", { response_format: "json" });
+    assert.notEqual(json.isError, true, JSON.stringify(json));
+    // A client that joins the text blocks still gets JSON.
+    assert.equal(JSON.parse(texts(json).join("\n")).balance, 123);
+    assert.match(json.structuredContent.notice, NOTICE);
+    assert.equal(json.structuredContent.balance, 123);
+
+    // No text block showed it yet, so the next text result does.
+    const markdown = await server.callTool("meshy_check_balance", {});
+    assert.notEqual(markdown.isError, true, JSON.stringify(markdown));
+    assert.match(texts(markdown).at(-1), NOTICE);
+
+    const again = await server.callTool("meshy_check_balance", { response_format: "json" });
+    assert.equal(JSON.parse(texts(again).join("\n")).balance, 123);
+    if (STOP_NOTICE_ON === "every") assert.match(again.structuredContent.notice, NOTICE);
+    else assert.equal("notice" in again.structuredContent, false);
   } finally {
     server.stop();
     api.close();
@@ -305,6 +332,10 @@ test("over HTTP, which keeps no sessions, every tool result carries the notice",
       assert.match(texts(result).at(-1), NOTICE, `call ${id}`);
       assert.match(result.structuredContent.notice, NOTICE, `call ${id}`);
     }
+    // A JSON call over HTTP stays one JSON document too.
+    const { result: json } = await post(6, "tools/call", { name: "meshy_check_balance", arguments: { response_format: "json" } });
+    assert.equal(JSON.parse(texts(json).join("\n")).balance, 123);
+    assert.match(json.structuredContent.notice, NOTICE);
     // Two calls in one POST (a batch, which protocol 2025-03-26 allows) share a transport.
     const call = (id) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "meshy_check_balance", arguments: {} } });
     const batch = await postBody([call(4), call(5)]);
