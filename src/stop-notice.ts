@@ -30,9 +30,10 @@ export const CLI_COMMANDS: Readonly<Record<string, string>> = {
   meshy_uv_unwrap: "`meshy uv-unwrap create`",
   meshy_convert: "`meshy convert create`",
   meshy_resize:
-    "`meshy resize create --model-url <url> --resize-height <m>` (or `--auto-size`), for a model " +
-    "link, a data URI or an estimated size; a model the user made with Meshy can use the hosted " +
-    "`resize_model` instead",
+    "`meshy resize create`, with the model as `--input-task-id <id>` or `--model-url <url>` (a " +
+    "link, a quoted small data URI, or a local file for a larger GLB) and the size as " +
+    "`--resize-height <m>`, `--resize-longest-side <m>` or `--auto-size`. The hosted " +
+    "`resize_model` covers a Meshy task resized to a height or longest side the user gives",
   meshy_creative_lab:
     "`meshy creative-lab figure prototype create --image-url <photo> --wait`, then, once the " +
     "prototype has SUCCEEDED, `meshy creative-lab figure build create --input-task-id " +
@@ -83,6 +84,21 @@ function isToolResult(result: unknown): result is ToolResult {
   return typeof result === "object" && result !== null && Array.isArray((result as ToolResult).content);
 }
 
+/** Whether the result's text blocks, joined, are one JSON document. */
+function textIsJson(result: ToolResult): boolean {
+  const text = result.content
+    .filter((block): block is { type: "text"; text: string } =>
+      typeof block === "object" && block !== null && (block as { type?: unknown }).type === "text")
+    .map((block) => block.text)
+    .join("\n");
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 type RequestId = string | number;
 
 /**
@@ -92,11 +108,13 @@ type RequestId = string | number;
  * result carries it.
  *
  * The notice is a text block of its own, and goes into structuredContent as `notice` (every output
- * schema declares it), since some clients read only that. A successful call that asked for
- * response_format "json" gets no text block, so its text stays one JSON document even for a client
- * that joins the blocks; it carries the notice in structuredContent only, and the session's next
- * result still shows it as text. The transport remembers which tool each tools/call request named
- * and its response_format, so a result of a tool in CLI_COMMANDS names its CLI command.
+ * schema declares it), since some clients read only that. A call that asked for response_format
+ * "json" and got a JSON document back gets no text block, so its text stays one JSON document even
+ * for a client that joins the blocks; it carries the notice in structuredContent only, and the
+ * session's next text result still shows it. (Some tools answer such a call in Markdown, or with a
+ * truncation note; those get the text block.) The transport remembers which tool each tools/call
+ * request named and its response_format, so a result of a tool in CLI_COMMANDS names its CLI
+ * command.
  */
 export function withStopNotice(transport: Transport, on: "session" | "every" = STOP_NOTICE_ON): Transport {
   const callByRequest = new Map<RequestId, { tool: string; json: boolean }>();
@@ -127,7 +145,8 @@ export function withStopNotice(transport: Transport, on: "session" | "every" = S
     if (id !== undefined) callByRequest.delete(id);
     if (isToolResult(result) && (!shown || result.isError || on === "every")) {
       const notice = stopNoticeFor(call?.tool);
-      if (!call?.json || result.isError) {
+      const keepJson = call?.json === true && !result.isError && textIsJson(result);
+      if (!keepJson) {
         shown = true;
         result.content = [...result.content, { type: "text", text: notice }];
       }

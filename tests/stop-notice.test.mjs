@@ -26,15 +26,20 @@ function assertLaterSuccess(result, message) {
   }
 }
 
-// Answers /balance with 200 and everything else with 404. With holdBalance, /balance answers wait
-// until releaseBalance() is called.
+// A text-to-3d task this fake API knows, answered as CANCELED.
+const CANCELED_TASK = "canceled-task";
+
+// Answers /balance and the CANCELED_TASK with 200, everything else with 404. With holdBalance,
+// /balance answers wait until releaseBalance() is called.
 async function startFakeApi({ holdBalance = false } = {}) {
   let held = holdBalance ? [] : null;
   const api = createServer((req, res) => {
     const ok = req.url === "/openapi/v1/balance";
+    const canceled = req.url === `/openapi/v2/text-to-3d/${CANCELED_TASK}`;
     const answer = () => {
-      res.writeHead(ok ? 200 : 404, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(ok ? { balance: 123 } : { message: "Not found" }));
+      res.writeHead(ok || canceled ? 200 : 404, { "Content-Type": "application/json" });
+      const body = ok ? { balance: 123 } : canceled ? { id: CANCELED_TASK, status: "CANCELED", progress: 0 } : { message: "Not found" };
+      res.end(JSON.stringify(body));
     };
     if (ok && held) held.push(answer);
     else answer();
@@ -145,6 +150,23 @@ test("a response_format json result stays one JSON document; the notice goes in 
     assert.equal(JSON.parse(texts(again).join("\n")).balance, 123);
     if (STOP_NOTICE_ON === "every") assert.match(again.structuredContent.notice, NOTICE);
     else assert.equal("notice" in again.structuredContent, false);
+  } finally {
+    server.stop();
+    api.close();
+  }
+});
+
+test("a call that asked for JSON but got Markdown back still ends with the notice as text", async () => {
+  const api = await startFakeApi();
+  const server = startServer({ MESHY_API_KEY: "msy_dummy", MESHY_API_HOST: api.url });
+  try {
+    await server.initialize();
+    // A canceled task's status is a Markdown summary, whatever response_format asks.
+    const status = await server.callTool("meshy_get_task_status", { task_id: CANCELED_TASK, task_type: "text-to-3d", response_format: "json" });
+    assert.notEqual(status.isError, true, JSON.stringify(status));
+    assert.match(texts(status)[0], /^# Task Canceled/);
+    assert.match(texts(status).at(-1), NOTICE);
+    assert.match(status.structuredContent.notice, NOTICE);
   } finally {
     server.stop();
     api.close();
