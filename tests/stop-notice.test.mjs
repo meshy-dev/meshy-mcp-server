@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const SERVER = fileURLToPath(new URL("../dist/index.js", import.meta.url));
 // With STOP_NOTICE_ON "every" (from 2027-02-15) a later success carries the notice too.
 const { STOP_NOTICE_ON } = await import("../dist/stop-notice.js");
-const NOTICE = /^Note: this local Meshy server stops working on 2027-03-15\. Switch to the hosted server, https:\/\/mcp\.meshy\.ai\/mcp: https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/;
+const NOTICE = /^Note: this local Meshy server stops working on 2027-03-15\. Switch to the hosted server, https:\/\/mcp\.meshy\.ai\/mcp \(https:\/\/mcp\.meshy\.cn\/mcp in China\): https:\/\/docs\.meshy\.ai\/en\/api\/remote-mcp#move-from-local$/;
 
 // A success after the session's first result: no notice, or with STOP_NOTICE_ON "every" the notice.
 function assertLaterSuccess(result, message) {

@@ -1,6 +1,6 @@
 # Meshy MCP Server
 
-> **This package stops working on March 15, 2027.** Use Meshy's hosted MCP server instead: add `https://mcp.meshy.ai/mcp` to your MCP client. [How to switch](https://docs.meshy.ai/en/api/remote-mcp#move-from-local)
+> **This package stops working on March 15, 2027.** Use Meshy's hosted MCP server instead: add `https://mcp.meshy.ai/mcp` (`https://mcp.meshy.cn/mcp` in China) to your MCP client. [How to switch](https://docs.meshy.ai/en/api/remote-mcp#move-from-local)
 >
 > What the hosted server doesn't do, such as 3D printing, UV unwrapping and saving files on your computer, moves to the [Meshy CLI](https://github.com/meshy-dev/meshy-cli) (`npm install -g meshy-cli`): see [Local-only tools](#local-only-tools).
 

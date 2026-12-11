@@ -11,7 +11,7 @@ export const MIGRATION_GUIDE_URL = "https://docs.meshy.ai/en/api/remote-mcp#move
 /** One line, at the end of tool results and in the startup log. */
 export const STOP_NOTICE =
   "Note: this local Meshy server stops working on 2027-03-15. Switch to the hosted server, " +
-  `https://mcp.meshy.ai/mcp: ${MIGRATION_GUIDE_URL}`;
+  `https://mcp.meshy.ai/mcp (https://mcp.meshy.cn/mcp in China): ${MIGRATION_GUIDE_URL}`;
 
 /** "session": the first tool result of each session, plus every error. "every": every result. */
 export const STOP_NOTICE_ON: "session" | "every" = "session";
