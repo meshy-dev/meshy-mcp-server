@@ -759,7 +759,7 @@ test("the C2 guide is in both tool descriptions and the server instructions, wit
 
 test("the instructions open with one line saying what the server does, all Codex shows of it", async () => {
   const { MESHY_INSTRUCTIONS } = await import("../dist/instructions.js");
-  const first = MESHY_INSTRUCTIONS.trim().split("\n")[0];
+  const first = MESHY_INSTRUCTIONS.split("\n")[0];
   assert.doesNotMatch(first, /^#/);
   assert.match(first, /^Meshy AI: generate 3D models from text or images/);
   assert.ok(first.length <= 200, `${first.length} characters`);
