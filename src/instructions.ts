@@ -11,8 +11,7 @@
 import { MODEL_CHOICE_GUIDE } from "./model-guide.js";
 import { STOP_INSTRUCTIONS } from "./stop-notice.js";
 
-export const MESHY_INSTRUCTIONS = `
-Meshy AI: generate 3D models from text or images, then texture, remesh, rig, animate, convert (GLB, FBX, OBJ, USDZ, STL, 3MF) or prepare them for 3D printing; also generates images.
+export const MESHY_INSTRUCTIONS = `Meshy AI: generate 3D models from text or images, then texture, remesh, rig, animate, convert (GLB, FBX, OBJ, USDZ, STL, 3MF) or prepare them for 3D printing; also generates images.
 
 ${STOP_INSTRUCTIONS}
 
