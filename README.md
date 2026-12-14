@@ -330,6 +330,12 @@ Endpoints:
 - `POST /mcp` — MCP protocol endpoint
 - `GET /health` — Health check
 
+## Try it on Glama
+
+[![meshy-dev/meshy-mcp-server MCP server](https://glama.ai/mcp/servers/meshy-dev/meshy-mcp-server/badges/score.svg)](https://glama.ai/mcp/servers/meshy-dev/meshy-mcp-server)
+
+On [Glama](https://glama.ai/mcp/servers/meshy-dev/meshy-mcp-server) you can browse the server's tools, check its quality score, and test it online with the [MCP Inspector](https://glama.ai/mcp/inspector).
+
 ## License
 
 [MIT](LICENSE)
